@@ -1,5 +1,6 @@
 import { Platform } from 'react-native';
 import { apiClient } from './client';
+import { withSelfieUpload } from './selfieUpload';
 import { isLocationServicesOff } from '../utils/locationProbe';
 import type {
   AttendanceMark,
@@ -42,61 +43,7 @@ type PunchInput = {
  */
 const PUNCH_TIMEOUT_MS = 60000;
 
-/**
- * The selfie, shrunk before it leaves the phone.
- *
- * A camera frame is 2-5 MB and 3000+ px on a side; the review screen shows
- * it at a few hundred px, and Drive was filling up with originals. 1280 px
- * on the long side at JPEG 0.72 is ~150-300 KB -- more than enough to
- * recognise a face -- and uploads in a fraction of the time on shop-floor
- * data, which is where punches used to time out.
- *
- * Every camera path lands here (VisionCamera, expo-camera, the WebView
- * liveness check), so this is the one place to do it. Best effort: an APK
- * built before expo-image-manipulator had a native half cannot shrink and
- * uploads the original, exactly as before. A file already under the size
- * cap is sent as is rather than re-encoded.
- *
- * Exported for face.api.ts's enrolment upload too: the recognition model
- * compares an enrolment embedding against a punch embedding, and differing
- * compression between the two would shift both and cost accuracy for no
- * reason -- so the same shrink, at the same size and quality, runs before
- * either leaves the phone.
- */
-const SELFIE_MAX_PX = 1280;
-const SELFIE_QUALITY = 0.72;
-const SELFIE_SMALL_ENOUGH_BYTES = 400 * 1024;
-
-export async function shrinkSelfie(uri: string): Promise<string> {
-  try {
-    const { File } = require('expo-file-system') as typeof import('expo-file-system');
-    const size = new File(uri).size;
-    if (typeof size === 'number' && size > 0 && size <= SELFIE_SMALL_ENOUGH_BYTES) return uri;
-  } catch {
-    // Unknown size: shrink anyway; it is cheap and the upload is not.
-  }
-  try {
-    // eslint-disable-next-line @typescript-eslint/no-var-requires
-    const { ImageManipulator, SaveFormat } = require('expo-image-manipulator') as typeof import('expo-image-manipulator');
-    const probe = await ImageManipulator.manipulate(uri).renderAsync();
-    const { width, height } = probe;
-    // Only its size was wanted. Freed now rather than at some later GC, so the
-    // decode below is not a second full-resolution bitmap alongside this one.
-    try { probe.release(); } catch { /* best effort */ }
-    const context = ImageManipulator.manipulate(uri);
-    if (Math.max(width, height) > SELFIE_MAX_PX) {
-      context.resize(width >= height ? { width: SELFIE_MAX_PX } : { height: SELFIE_MAX_PX });
-    }
-    const image = await context.renderAsync();
-    const saved = await image.saveAsync({ format: SaveFormat.JPEG, compress: SELFIE_QUALITY });
-    return saved.uri;
-  } catch (err) {
-    console.warn('[punch] could not shrink the selfie; uploading the original', err);
-    return uri;
-  }
-}
-
-async function buildPunchFormData(input: PunchInput): Promise<FormData> {
+function buildPunchFormData(input: PunchInput): FormData {
   const form = new FormData();
   form.append('employee_id', input.employee_id);
   form.append('store_code', input.store_code);
@@ -108,60 +55,35 @@ async function buildPunchFormData(input: PunchInput): Promise<FormData> {
   form.append('client_timestamp', new Date().toISOString());
   if (input.device_id) form.append('device_id', input.device_id);
 
-  const filename = `selfie_${Date.now()}.jpg`;
-
-  if (Platform.OS === 'web') {
-    // In a browser this is the real DOM FormData, which stringifies anything
-    // that isn't a Blob -- RN's {uri,name,type} shape would be sent as the
-    // literal "[object Object]". That uploads silently and succeeds, so the
-    // damage only shows up later as a stored selfie that isn't an image.
-    // expo-camera hands back a blob:/data: URL on web; fetch resolves both
-    // locally without a network round-trip.
-    const blob = await (await fetch(input.selfieFilePath)).blob();
-    form.append('selfie', blob, filename);
-    return form;
-  }
-
-  const original = input.selfieFilePath.startsWith('file://')
-    ? input.selfieFilePath
-    : `file://${input.selfieFilePath}`;
-  const uri = await shrinkSelfie(original);
-  // React Native's multipart file shape — not a real Blob/File, but this is
-  // the documented convention RN's networking layer expects.
-  form.append('selfie', {
-    uri,
-    name: filename,
-    type: 'image/jpeg',
-  } as unknown as Blob);
-
   return form;
 }
 
-export async function clockIn(input: PunchInput) {
-  const res = await apiClient.post<{ success: true; message: string; data: PunchResult }>(
-    '/attendance/clock-in',
-    await buildPunchFormData(input),
-    { headers: { 'Content-Type': 'multipart/form-data' }, timeout: PUNCH_TIMEOUT_MS }
-  );
-  return res.data.data;
+export function clockIn(input: PunchInput) {
+  const form = buildPunchFormData(input);
+  return withSelfieUpload(form, 'selfie', input.selfieFilePath, `selfie_${Date.now()}.jpg`, async () => {
+    const res = await apiClient.post<{ success: true; message: string; data: PunchResult }>(
+      '/attendance/clock-in',
+      form,
+      { headers: { 'Content-Type': 'multipart/form-data' }, timeout: PUNCH_TIMEOUT_MS }
+    );
+    return res.data.data;
+  });
 }
 
-export async function clockOut(input: PunchInput) {
-  const form = await buildPunchFormData(input);
-  // The switch alone, never a position -- a clock-out still reads no location.
-  // iOS can be suspended or force-quit mid-shift and then sends no pings, which
-  // the server would read as "location off" at clock-out (its gap inference
-  // runs when this is absent). Android's alarm keeps pinging, so it leaves the
-  // inference to the server.
-  if (Platform.OS === 'ios' && (await isLocationServicesOff()) === false) {
-    form.append('location_services_on', 'true');
-  }
-  const res = await apiClient.post<{ success: true; message: string; data: PunchResult }>(
-    '/attendance/clock-out',
-    form,
-    { headers: { 'Content-Type': 'multipart/form-data' }, timeout: PUNCH_TIMEOUT_MS }
-  );
-  return res.data.data;
+export function clockOut(input: PunchInput) {
+  const form = buildPunchFormData(input);
+  return withSelfieUpload(form, 'selfie', input.selfieFilePath, `selfie_${Date.now()}.jpg`, async () => {
+    // Read the services switch only. Clock-out sends no position.
+    if (Platform.OS === 'ios' && (await isLocationServicesOff()) === false) {
+      form.append('location_services_on', 'true');
+    }
+    const res = await apiClient.post<{ success: true; message: string; data: PunchResult }>(
+      '/attendance/clock-out',
+      form,
+      { headers: { 'Content-Type': 'multipart/form-data' }, timeout: PUNCH_TIMEOUT_MS }
+    );
+    return res.data.data;
+  });
 }
 
 /** No location: a break is not judged against the fence — see PunchInput. */

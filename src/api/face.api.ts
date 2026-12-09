@@ -1,6 +1,5 @@
-import { Platform } from 'react-native';
 import { apiClient } from './client';
-import { shrinkSelfie } from './attendance.api';
+import { withSelfieUpload } from './selfieUpload';
 
 /**
  * Face enrolment.
@@ -46,29 +45,13 @@ export async function enrolFace(input: { selfieFilePath: string; consent: true }
   const form = new FormData();
   form.append('consent', 'true');
 
-  const filename = `face_enrol_${Date.now()}.jpg`;
-
-  if (Platform.OS === 'web') {
-    // See attendance.api.ts's buildPunchFormData: the browser's real
-    // FormData stringifies anything that isn't a Blob, so RN's {uri,name,
-    // type} shape would upload as the literal text "[object Object]".
-    const blob = await (await fetch(input.selfieFilePath)).blob();
-    form.append('photo', blob, filename);
-  } else {
-    const original = input.selfieFilePath.startsWith('file://')
-      ? input.selfieFilePath
-      : `file://${input.selfieFilePath}`;
-    const uri = await shrinkSelfie(original);
-    form.append('photo', { uri, name: filename, type: 'image/jpeg' } as unknown as Blob);
-  }
-
-  const res = await apiClient.post<{ success: true; data: FaceEnrolResult }>('/face/enrol', form, {
-    headers: { 'Content-Type': 'multipart/form-data' },
-    // Same reasoning as PUNCH_TIMEOUT_MS in attendance.api.ts: this uploads a
-    // photo over the same shop-floor connections a punch does.
-    timeout: 60000,
+  return withSelfieUpload(form, 'photo', input.selfieFilePath, `face_enrol_${Date.now()}.jpg`, async () => {
+    const res = await apiClient.post<{ success: true; data: FaceEnrolResult }>('/face/enrol', form, {
+      headers: { 'Content-Type': 'multipart/form-data' },
+      timeout: 60000,
+    });
+    return res.data.data;
   });
-  return res.data.data;
 }
 
 export async function withdrawFaceConsent(): Promise<{ withdrawn: boolean }> {
@@ -112,24 +95,13 @@ export async function requestFaceChange(input: { selfieFilePath: string; reason:
   form.append('consent', 'true');
   form.append('reason', input.reason);
 
-  const filename = `face_change_${Date.now()}.jpg`;
-
-  if (Platform.OS === 'web') {
-    const blob = await (await fetch(input.selfieFilePath)).blob();
-    form.append('photo', blob, filename);
-  } else {
-    const original = input.selfieFilePath.startsWith('file://')
-      ? input.selfieFilePath
-      : `file://${input.selfieFilePath}`;
-    const uri = await shrinkSelfie(original);
-    form.append('photo', { uri, name: filename, type: 'image/jpeg' } as unknown as Blob);
-  }
-
-  const res = await apiClient.post<{ success: true; data: FaceChangeRequest }>('/face/change-requests', form, {
-    headers: { 'Content-Type': 'multipart/form-data' },
-    timeout: 60000,
+  return withSelfieUpload(form, 'photo', input.selfieFilePath, `face_change_${Date.now()}.jpg`, async () => {
+    const res = await apiClient.post<{ success: true; data: FaceChangeRequest }>('/face/change-requests', form, {
+      headers: { 'Content-Type': 'multipart/form-data' },
+      timeout: 60000,
+    });
+    return res.data.data;
   });
-  return res.data.data;
 }
 
 /** Withdraw one's own pending request -- so the employee can scan again immediately. */
