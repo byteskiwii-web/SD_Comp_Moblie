@@ -59,7 +59,7 @@
         "expo-location",
         {
           "locationAlwaysAndWhenInUsePermission": "Zob Connect checks your location about every 15 minutes while you are clocked in, until you clock out, to confirm you are at your assigned store. It does not check outside your shift or during breaks.",
-          "locationWhenInUsePermission": "Zob Connect checks your location when you clock in or out, to confirm you are at your assigned store.",
+          "locationWhenInUsePermission": "Zob Connect checks your location when you clock in and while you work to confirm you are at your assigned store.",
           "locationAlwaysPermission": false,
           "motionUsagePermission": "Zob Connect does not track your movement. The location service this app uses includes motion features, which are never used.",
           "isIosBackgroundLocationEnabled": true,
