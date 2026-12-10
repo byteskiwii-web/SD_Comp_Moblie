@@ -26,7 +26,6 @@ import {
   APPLY_TYPES,
   LEAVE_TYPE_HINT_KEY,
   LEAVE_TYPE_LABEL_KEY,
-  COMP_OFF_DAYS,
   type LeaveType,
   type WeekOffScope,
 } from '../../api/leave.api';
@@ -46,8 +45,9 @@ import {
  * from a refusal (the server is the authority on all of them):
  *
  *   Unpaid       any day, Saturday and Sunday included.
- *   Comp off     spends what has been earned, Monday to Friday only. The chip
- *                shows how much is left; asking for more is caught here.
+ *   Week off     spends one of this month's week offs, on any day inside the
+ *                month. The chip shows how many are left; asking for more, or
+ *                for another month, is caught here.
  *   Change week  moves the weekly off, which is otherwise automatic: for one
  *   off          week, or from a week onwards. One weekday, no half day, no
  *                reason needed. The once-per-week and "not after that week's
@@ -78,16 +78,16 @@ export function ApplyLeaveSheet({
   visible,
   onClose,
   onApplied,
-  compOffAvailable = 0,
+  bucketAvailable = 0,
   initialType = 'unpaid',
   weekOffDay = null,
 }: {
   visible: boolean;
   onClose: () => void;
   onApplied: () => void;
-  /** Comp off days left to take (LeaveSummary.compOffOutstanding). */
-  compOffAvailable?: number;
-  /** The type the form opens on -- Comp off when opened from the comp-off card. */
+  /** Week offs left to take this month (LeaveSummary.weekOffBucket.available). */
+  bucketAvailable?: number;
+  /** The type the form opens on -- Week off when opened from the week-off card. */
   initialType?: LeaveType;
   /** The fixed weekly off in force (ISO weekday), so it is not counted or re-chosen. */
   weekOffDay?: number | null;
@@ -108,7 +108,7 @@ export function ApplyLeaveSheet({
   const insets = useSafeAreaInsets();
 
   const isWeekOff = leaveType === 'week-off';
-  const isCompOff = leaveType === 'comp-off';
+  const isBucket = leaveType === 'bucket-off';
 
   // A fresh sheet every time. Reopening it with somebody's last rejected
   // reason still in the box is how a wrong request gets sent twice.
@@ -153,18 +153,14 @@ export function ApplyLeaveSheet({
     }
     return n;
   }, [startDate, endDate, halfDay, weekOffDay, holidayDates]);
-  // A week off may fall on any day; a comp off may not fall on a weekend.
-  const hasWeekend = useMemo(() => {
-    for (let d = startDate; d <= endDate; d = addDays(d, 1)) {
-      if (!COMP_OFF_DAYS.includes(isoWeekday(d))) return true;
-    }
-    return false;
-  }, [startDate, endDate]);
+  // A bucket week off is spent inside the month it was earned in: one month, and this one.
+  const thisMonth = toLocalDateKey().slice(0, 7);
+  const outsideMonth = isBucket && (startDate.slice(0, 7) !== thisMonth || endDate.slice(0, 7) !== thisMonth);
   const weekdayLabel = (n: number) => t(`weekday.${n % 7}` as 'weekday.1');
 
-  /* National holidays inside the chosen dates. Nobody needs leave for one --
-     and working it is what earns a comp off -- so it is said on the form,
-     before somebody spends a day of leave they did not need to. */
+  /* National holidays inside the chosen dates. Nobody needs leave for one, so
+     it is said on the form, before somebody spends a day of leave they did
+     not need to. */
   const holidaysInRange = useMemo(
     () => nationalHolidaysIn(nationalHolidays, startDate, isWeekOff ? startDate : endDate),
     [nationalHolidays, startDate, endDate, isWeekOff]
@@ -196,13 +192,13 @@ export function ApplyLeaveSheet({
       : scope === 'permanent' && weekStart(startDate) <= weekStart(toLocalDateKey())
         ? t('apply.permanentTooSoon')
         : null
-    : isCompOff && hasWeekend
-      ? t('apply.compOffWeekday')
-      : isCompOff && compOffAvailable <= 0
-        ? t('apply.compOffNone')
-        : isCompOff && days > compOffAvailable
-          ? t('apply.compOffLeft', { count: compOffAvailable })
-          : reason.trim().length < MIN_REASON
+    : isBucket && outsideMonth
+      ? t('apply.bucketMonth')
+      : isBucket && bucketAvailable <= 0
+        ? t('apply.bucketNone')
+        : isBucket && days > bucketAvailable
+          ? t('apply.bucketLeft', { count: bucketAvailable })
+          : !isBucket && reason.trim().length < MIN_REASON
             ? t('apply.reasonNeeded')
             : days > MAX_SPAN_DAYS
               ? t('apply.tooLong', { days, max: MAX_SPAN_DAYS })
@@ -232,9 +228,9 @@ export function ApplyLeaveSheet({
             <View style={styles.types}>
               {APPLY_TYPES.map((kind) => {
                 const on = leaveType === kind;
-                // Comp off with nothing earned is shown, not hidden: the empty
+                // A week off with none left is shown, not hidden: the empty
                 // chip is how somebody learns the option exists and why it is off.
-                const empty = kind === 'comp-off' && compOffAvailable <= 0;
+                const empty = kind === 'bucket-off' && bucketAvailable <= 0;
                 return (
                   <Pressable
                     key={kind}
@@ -247,33 +243,21 @@ export function ApplyLeaveSheet({
                   >
                     <Text style={[styles.typeText, on && styles.typeTextOn, empty && !on && styles.typeTextEmpty]}>
                       {kind === 'week-off' ? t('leaveType.weekOffChange') : t(LEAVE_TYPE_LABEL_KEY[kind])}
-                      {kind === 'comp-off' ? ` · ${compOffAvailable}` : ''}
+                      {kind === 'bucket-off' ? ` · ${bucketAvailable}` : ''}
                     </Text>
                   </Pressable>
                 );
               })}
             </View>
-            <Text style={styles.typeHint}>{t(LEAVE_TYPE_HINT_KEY[leaveType])}</Text>
+            <Text style={styles.typeHint}>{t(LEAVE_TYPE_HINT_KEY[leaveType as keyof typeof LEAVE_TYPE_HINT_KEY])}</Text>
 
-            {/* How to earn comp off, where the question comes up: choosing it.
-                Most useful when the balance is 0 -- the next national holiday
-                is the next chance to get one. */}
-            {isCompOff ? (
+            {/* How week offs work, where the question comes up: choosing it. */}
+            {isBucket ? (
               <View style={styles.earnBox}>
-                <Text style={styles.earnTitle}>{t('compOff.howTitle')}</Text>
-                <Text style={styles.earnLine}>• {t('compOff.howWeekOff')}</Text>
-                <Text style={styles.earnLine}>• {t('compOff.howHoliday')}</Text>
-                <Text style={styles.earnLine}>• {t('compOff.validity')}</Text>
-                {nationalHolidays.length > 0 ? (
-                  <>
-                    <Text style={[styles.earnTitle, styles.earnTitleGap]}>{t('compOff.nextHolidays')}</Text>
-                    {nationalHolidays.slice(0, 3).map((h) => (
-                      <Text key={h.id} style={styles.earnLine}>
-                        <Text style={styles.earnDate}>{dayLabel(h.date)}</Text>  {h.name}
-                      </Text>
-                    ))}
-                  </>
-                ) : null}
+                <Text style={styles.earnTitle}>{t('bucket.howTitle')}</Text>
+                <Text style={styles.earnLine}>• {t('bucket.howEarn')}</Text>
+                <Text style={styles.earnLine}>• {t('bucket.howAny')}</Text>
+                <Text style={styles.earnLine}>• {t('bucket.howMonth')}</Text>
               </View>
             ) : null}
 
@@ -339,7 +323,7 @@ export function ApplyLeaveSheet({
               <View key={h.id} style={styles.holidayNote}>
                 <Ionicons name="flag" size={14} color={colors.brand[700]} style={styles.holidayNoteIcon} />
                 <Text style={styles.holidayNoteText}>
-                  {t('compOff.holidayInRange', { date: dayLabel(h.date), name: h.name })}
+                  {t('apply.holidayInRange', { date: dayLabel(h.date), name: h.name })}
                 </Text>
               </View>
             ))}
@@ -351,7 +335,7 @@ export function ApplyLeaveSheet({
               </Text>
             </View>
 
-            <Text style={styles.label}>{isWeekOff ? t('apply.reasonOptional') : t('apply.reason')}</Text>
+            <Text style={styles.label}>{isWeekOff || isBucket ? t('apply.reasonOptional') : t('apply.reason')}</Text>
             <TextInput
               style={styles.input}
               value={reason}

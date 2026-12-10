@@ -22,7 +22,7 @@ import {
   type LeaveType,
 } from '../../api/leave.api';
 import { ApplyLeaveSheet } from './ApplyLeaveSheet';
-import { CompOffCard } from './CompOffCard';
+import { WeekOffBucketCard } from './WeekOffBucketCard';
 import { GreetingHeader } from '../../components/GreetingHeader';
 import { t as tr, useT, type TKey } from '../../i18n';
 import { ConfirmDialog } from '../../components/ConfirmDialog';
@@ -41,7 +41,7 @@ import { ConfirmDialog } from '../../components/ConfirmDialog';
  * decide whether they can afford to be off.
  */
 
-const SHOWN_TYPES: LeaveType[] = ['unpaid', 'comp-off'];
+const SHOWN_TYPES: LeaveType[] = ['unpaid', 'bucket-off'];
 
 const monthShort = (m: number) => tr(('monthShort.' + (m + 1)) as TKey);
 
@@ -89,8 +89,8 @@ function shiftMonth(key: string, by: number) {
 export function LeaveScreen() {
   const queryClient = useQueryClient();
   const [applyOpen, setApplyOpen] = useState(false);
-  /* Which type the form opens on: Unpaid from the header button, Comp off from
-     the comp-off card's "Use" -- the person already said what they want. */
+  /* Which type the form opens on: Unpaid from the header button, Week off from
+     the week-off card's "Use" -- the person already said what they want. */
   const [applyType, setApplyType] = useState<LeaveType>('unpaid');
   const [error, setError] = useState<string | null>(null);
   const employee = useAuthStore((st) => st.employee);
@@ -249,8 +249,8 @@ export function LeaveScreen() {
               </View>
 
               <View style={styles.byType}>
-                {/* Leave taken is unpaid and comp off. The weekly off has its own
-                    line below; retired paid leave is history in the list only. */}
+                {/* Leave taken is unpaid leave and week offs. The weekly off has its own
+                    line below; retired paid leave and comp off are history in the list only. */}
                 {SHOWN_TYPES.map((kind) => (
                   <View key={kind} style={styles.typeChip}>
                     <Text style={styles.typeChipLabel}>{t(LEAVE_TYPE_LABEL_KEY[kind])}</Text>
@@ -258,8 +258,8 @@ export function LeaveScreen() {
                   </View>
                 ))}
               </View>
-              {/* Comp off left, and where it came from, now live in CompOffCard
-                  below -- one place for everything about comp off. */}
+              {/* Week offs left, and how they work, live in WeekOffBucketCard
+                  below -- one place for everything about them. */}
 
               {summaryQuery.data?.weekOffDay ? (
                 <Text style={styles.weekOff}>
@@ -275,9 +275,9 @@ export function LeaveScreen() {
           )}
         </Card>
 
-        <CompOffCard
+        <WeekOffBucketCard
           summary={summaryQuery.data}
-          onApply={() => { setApplyType('comp-off'); setApplyOpen(true); }}
+          onApply={() => { setApplyType('bucket-off'); setApplyOpen(true); }}
         />
 
         <TourTarget id="leave-list">
@@ -331,7 +331,7 @@ export function LeaveScreen() {
                   </Pressable>
                 )}
 
-                {/* A worked day claimed before comp off became automatic. */}
+                {/* A worked day claimed before comp off became automatic (history only). */}
                 {r.compOffEarned > 0 ? (
                   <View style={styles.compRow}>
                     <Ionicons name="swap-horizontal-outline" size={13} color={'#047857'} />
@@ -352,8 +352,8 @@ export function LeaveScreen() {
       <ApplyLeaveSheet
         visible={applyOpen}
         initialType={applyType}
-        // Not tied to the month on screen: comp off left is one running figure.
-        compOffAvailable={summaryQuery.data?.compOffOutstanding ?? 0}
+        // Always this month's bucket: it is the only one that can be spent.
+        bucketAvailable={summaryQuery.data?.weekOffBucket?.available ?? 0}
         weekOffDay={summaryQuery.data?.weekOffDay ?? null}
         onClose={() => setApplyOpen(false)}
         onApplied={() => {

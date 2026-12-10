@@ -167,10 +167,6 @@ function Row({
               {tr(HOLIDAY_KIND_KEY[holiday.kind])}
             </Text>
           )}
-          {/* The days that earn comp off, said where the calendar is read. */}
-          {holiday.kind === 'public' && !isPast ? (
-            <Text style={[styles.kind, styles.kindNational]}>{tr('compOff.earnsShort')}</Text>
-          ) : null}
           {holiday.region ? <Text style={styles.kind}>{holiday.region}</Text> : null}
         </View>
       </View>

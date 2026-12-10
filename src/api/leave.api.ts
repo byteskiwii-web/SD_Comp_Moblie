@@ -6,31 +6,29 @@ const BASE = '/leave';
 
 /**
  * paid / unpaid -- ordinary leave, the distinction payroll acts on.
- * comp-off      -- spends comp off already earned; the server refuses more
- *                  than is left (COMP_OFF_INSUFFICIENT).
- * week-off      -- the weekly off: one full day (any day of the week, Saturday
+ * bucket-off    -- a week off from the monthly bucket: one is earned each week
+ *                  and spent on any day inside the same month; what is left at
+ *                  month end lapses. The server refuses more than is left
+ *                  (WEEK_OFF_BUCKET_EMPTY).
+ * comp-off      -- retired, replaced by the bucket. Old requests still show.
+ * week-off      -- moves the fixed weekly off: one full day: one full day (any day of the week, Saturday
  *                  and Sunday included), one per week, decided by a manager
  *                  like leave.
  */
-export type LeaveType = 'paid' | 'unpaid' | 'comp-off' | 'week-off';
+export type LeaveType = 'paid' | 'unpaid' | 'comp-off' | 'week-off' | 'bucket-off';
 export type LeaveStatus = 'pending' | 'approved' | 'rejected' | 'cancelled';
 
-export const LEAVE_TYPES: LeaveType[] = ['paid', 'unpaid', 'comp-off', 'week-off'];
+export const LEAVE_TYPES: LeaveType[] = ['paid', 'unpaid', 'comp-off', 'week-off', 'bucket-off'];
 
 /**
- * What can be applied for. Paid leave is retired (old requests still show);
- * 'week-off' here MOVES the weekly off, which is otherwise automatic.
+ * What can be applied for. Paid leave and comp off are retired (old requests
+ * still show); 'bucket-off' spends this month's week off; 'week-off' here MOVES
+ * the weekly off, which is otherwise automatic.
  */
-export const APPLY_TYPES: LeaveType[] = ['unpaid', 'comp-off', 'week-off'];
+export const APPLY_TYPES: LeaveType[] = ['unpaid', 'bucket-off', 'week-off'];
 
 /** A week-off change: that week only, or from that week onwards. */
 export type WeekOffScope = 'week' | 'permanent';
-
-/** ISO weekdays a week off may fall on (1 = Monday): every day. Mirrors LEAVE_WEEK_OFF_DAYS on the server. */
-export const WEEK_OFF_DAYS = [1, 2, 3, 4, 5, 6, 7];
-
-/** ISO weekdays a comp off may fall on: weekends are working days. Mirrors LEAVE_COMP_OFF_DAYS on the server. */
-export const COMP_OFF_DAYS = [1, 2, 3, 4, 5];
 
 /**
  * Catalogue KEYS rather than English.
@@ -46,14 +44,15 @@ export const LEAVE_TYPE_LABEL_KEY = {
   unpaid: 'leaveType.unpaid',
   'comp-off': 'leaveType.compOff',
   'week-off': 'leaveType.weekOff',
+  'bucket-off': 'leaveType.weekOff',
 } as const;
 
 /** What each one means for the day, said plainly on the form. */
 export const LEAVE_TYPE_HINT_KEY = {
   paid: 'leaveType.paidHint',
   unpaid: 'leaveType.unpaidHint',
-  'comp-off': 'leaveType.compOffHint',
   'week-off': 'leaveType.weekOffHint',
+  'bucket-off': 'leaveType.bucketOffHint',
 } as const;
 
 export type LeaveRequest = {
@@ -98,8 +97,7 @@ export type NewLeave = {
  *
  * Monthly because that is how leave is discussed and approved -- an annual
  * running total answers "how many days in August" only by subtraction.
- * `compOffOutstanding` is counted apart from days taken: it is leave OWED, and
- * folding it in would make somebody who came in look like somebody who did not.
+ * `weekOffBucket` is counted apart from days taken: a week off is not an absence.
  */
 export type LeaveMonth = {
   month: string;
@@ -113,25 +111,8 @@ export type LeaveMonth = {
 
 export type LeaveSummary = LeaveMonth & {
   employeeId: string;
-  compOffEarned: number;
-  /** Comp off already taken (approved comp-off leave). */
-  compOffUsed?: number;
-  /** Comp off reserved by requests still waiting for a decision. */
-  compOffPending?: number;
-  /** What a new comp-off request may take: earned, less used and pending. */
-  compOffOutstanding: number;
-  /**
-   * National holidays (Republic Day, Independence Day, Gandhi Jayanti) the
-   * employee clocked in on -- each earns one comp off, already included in
-   * the two totals above. Newest first. Absent from servers before 29 Sep 2026.
-   */
-  compOffHolidays?: { date: string; name: string }[];
-  /** Every comp-off credit, newest first: what is left and when it lapses. */
-  compOffCredits?: { date: string; amount: number; remaining: number; expiresOn: string; expired: boolean; holidayName: string | null }[];
-  /** Credits with some left that lapse within the notice window. */
-  compOffExpiringSoon?: { date: string; remaining: number; expiresOn: string }[];
-  /** How long comp off lasts from the day worked (60). */
-  compOffValidDays?: number;
+  /** The month's week-off bucket: one earned per week, spent inside the month. */
+  weekOffBucket: { month: string; earned: number; used: number; pending: number; available: number };
   /** The fixed weekly off in force today, ISO weekday (1 = Monday), or null. */
   weekOffDay?: number | null;
   byMonth: LeaveMonth[];

@@ -6,10 +6,8 @@ import { toLocalDateKey } from '../utils/datetime';
  * National holidays (kind 'public': Republic Day, Independence Day, Gandhi
  * Jayanti) from today to a year ahead, soonest first.
  *
- * These are the days that EARN comp off: clocking in on one gives a day back
- * (leave.service.js#compOffBalance). The app shows them wherever comp off is
- * mentioned, so an employee can see the next chance to earn one rather than
- * finding out afterwards. One query, shared by every screen that asks.
+ * The leave form uses them to say that a national holiday inside the chosen
+ * dates needs no leave. One query, shared by every screen that asks.
  */
 export function useNationalHolidays() {
   const today = toLocalDateKey();
