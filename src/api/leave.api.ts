@@ -8,9 +8,9 @@ const BASE = '/leave';
  * paid / unpaid -- ordinary leave, the distinction payroll acts on.
  * comp-off      -- spends comp off already earned; the server refuses more
  *                  than is left (COMP_OFF_INSUFFICIENT).
- * week-off      -- the weekly off: one full weekday (Monday-Friday), one per
- *                  week, decided by a manager like leave. Weekends are
- *                  working days at the stores.
+ * week-off      -- the weekly off: one full day (any day of the week, Saturday
+ *                  and Sunday included), one per week, decided by a manager
+ *                  like leave.
  */
 export type LeaveType = 'paid' | 'unpaid' | 'comp-off' | 'week-off';
 export type LeaveStatus = 'pending' | 'approved' | 'rejected' | 'cancelled';
@@ -26,8 +26,11 @@ export const APPLY_TYPES: LeaveType[] = ['unpaid', 'comp-off', 'week-off'];
 /** A week-off change: that week only, or from that week onwards. */
 export type WeekOffScope = 'week' | 'permanent';
 
-/** ISO weekdays a week off may fall on (1 = Monday). Mirrors LEAVE_WEEK_OFF_DAYS on the server. */
-export const WEEK_OFF_DAYS = [1, 2, 3, 4, 5];
+/** ISO weekdays a week off may fall on (1 = Monday): every day. Mirrors LEAVE_WEEK_OFF_DAYS on the server. */
+export const WEEK_OFF_DAYS = [1, 2, 3, 4, 5, 6, 7];
+
+/** ISO weekdays a comp off may fall on: weekends are working days. Mirrors LEAVE_COMP_OFF_DAYS on the server. */
+export const COMP_OFF_DAYS = [1, 2, 3, 4, 5];
 
 /**
  * Catalogue KEYS rather than English.

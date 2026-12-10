@@ -26,7 +26,7 @@ import {
   APPLY_TYPES,
   LEAVE_TYPE_HINT_KEY,
   LEAVE_TYPE_LABEL_KEY,
-  WEEK_OFF_DAYS,
+  COMP_OFF_DAYS,
   type LeaveType,
   type WeekOffScope,
 } from '../../api/leave.api';
@@ -153,12 +153,13 @@ export function ApplyLeaveSheet({
     }
     return n;
   }, [startDate, endDate, halfDay, weekOffDay, holidayDates]);
+  // A week off may fall on any day; a comp off may not fall on a weekend.
   const hasWeekend = useMemo(() => {
-    for (let d = startDate; d <= (isWeekOff ? startDate : endDate); d = addDays(d, 1)) {
-      if (!WEEK_OFF_DAYS.includes(isoWeekday(d))) return true;
+    for (let d = startDate; d <= endDate; d = addDays(d, 1)) {
+      if (!COMP_OFF_DAYS.includes(isoWeekday(d))) return true;
     }
     return false;
-  }, [startDate, endDate, isWeekOff]);
+  }, [startDate, endDate]);
   const weekdayLabel = (n: number) => t(`weekday.${n % 7}` as 'weekday.1');
 
   /* National holidays inside the chosen dates. Nobody needs leave for one --
@@ -190,13 +191,11 @@ export function ApplyLeaveSheet({
   // Checked here as well as on the server so the button can say why it is off,
   // instead of the form bouncing back with a message after a round trip.
   const problem = isWeekOff
-    ? hasWeekend
-      ? t('apply.weekOffWeekday')
-      : weekOffDay != null && isoWeekday(startDate) === weekOffDay
-        ? t('apply.sameAsWeekOff', { day: weekdayLabel(weekOffDay) })
-        : scope === 'permanent' && weekStart(startDate) <= weekStart(toLocalDateKey())
-          ? t('apply.permanentTooSoon')
-          : null
+    ? weekOffDay != null && isoWeekday(startDate) === weekOffDay
+      ? t('apply.sameAsWeekOff', { day: weekdayLabel(weekOffDay) })
+      : scope === 'permanent' && weekStart(startDate) <= weekStart(toLocalDateKey())
+        ? t('apply.permanentTooSoon')
+        : null
     : isCompOff && hasWeekend
       ? t('apply.compOffWeekday')
       : isCompOff && compOffAvailable <= 0
