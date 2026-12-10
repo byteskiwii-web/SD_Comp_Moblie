@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { ActivityIndicator, Alert, Linking, Modal, Platform, StyleSheet, Text, View } from 'react-native';
+import { ActivityIndicator, Alert, Linking, Modal, Platform, Pressable, StyleSheet, Text, View } from 'react-native';
 import * as Location from 'expo-location';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Button, Card } from '../../components/ui';
@@ -37,6 +37,9 @@ import { useNavigation } from '@react-navigation/native';
 import { isPhoneBlocked, phoneStatusQueryKey, usePhoneStatus } from '../../hooks/usePhoneStatus';
 import { PhoneBlockedCard } from './PhoneBlockedCard';
 import { formatDistance } from '../../utils/haversine';
+import { usePunchStore } from '../../hooks/usePunchStore';
+import { StorePickerSheet } from '../../components/StorePickerSheet';
+import { storeLabel } from '../../utils/store';
 
 const today = () => toLocalDateKey();
 
@@ -76,7 +79,15 @@ export function ClockPanel({ autoPunch, onAutoPunchStarted, variant = 'full' }: 
   const reachability = useConnectivityStore((s) => s.status);
   const styles = useMemo(() => makeStyles(colors), [colors]);
   const employee = useAuthStore((s) => s.employee);
-  const store = useAuthStore((s) => s.store);
+  /*
+   * THE STORE A PUNCH IS MADE AT. For everyone but a team lead it is the one
+   * site on their record, exactly as before. A team lead looks after several
+   * stores and can visit any assigned to them, so `store` here is the one they
+   * are working at (see usePunchStore) and each punch asks which.
+   */
+  const punchStore = usePunchStore();
+  const store = punchStore.current;
+  const isLead = punchStore.isLead;
   const profile = useAuthStore((s) => s.profile);
   const setClockedIn = useShiftStore((s) => s.setClockedIn);
   const setOnBreak = useShiftStore((s) => s.setOnBreak);
@@ -120,6 +131,25 @@ export function ClockPanel({ autoPunch, onAutoPunchStarted, variant = 'full' }: 
   // is judged on, rather than whichever fix happens to be in state when the
   // selfie finishes uploading.
   const punchCoords = useRef<Coords | null>(null);
+  /* Team leads: which store the punch in flight is for, and the sheet that asks. */
+  const [pickerFor, setPickerFor] = useState<'clock-in' | 'clock-out' | 'change' | null>(null);
+  const pickerResolve = useRef<((code: string | null) => void) | null>(null);
+  const punchStoreCode = useRef<string | null>(null);
+  /* "Try again" after a failed punch keeps the store already chosen, rather than asking twice. */
+  const reuseStore = useRef(false);
+  const askStore = useCallback(
+    (action: 'clock-in' | 'clock-out' | 'change') =>
+      new Promise<string | null>((resolve) => {
+        pickerResolve.current = resolve;
+        setPickerFor(action);
+      }),
+    []
+  );
+  const settleStore = useCallback((code: string | null) => {
+    setPickerFor(null);
+    pickerResolve.current?.(code);
+    pickerResolve.current = null;
+  }, []);
   // Whether mid-shift checks will run for this clock-in -- asked before the
   // camera opens (STORE-008), read after the punch lands to say so if not.
   const bgGranted = useRef(true);
@@ -282,6 +312,9 @@ export function ClockPanel({ autoPunch, onAutoPunchStarted, variant = 'full' }: 
   const isCurrentlyOnBreak = latestBreakMark?.mark_type === 'break-start';
   const lastClockIn = marks.find((m) => m.mark_type === 'clock-in');
   const lastClockOut = marks.find((m) => m.mark_type === 'clock-out');
+  /* The store of the shift in progress: where a team lead's break, and by default their punch out, belongs. */
+  const openShiftStoreCode = isCurrentlyClockedIn ? (punchStore.openStoreCode ?? lastClockIn?.store_code ?? null) : null;
+  const pickerInitial = pickerFor === 'clock-out' ? (openShiftStoreCode ?? store?.store_code ?? null) : (store?.store_code ?? null);
   /*
    * THE FENCE IS A SHIFT-HOURS QUESTION.
    *
@@ -396,7 +429,7 @@ export function ClockPanel({ autoPunch, onAutoPunchStarted, variant = 'full' }: 
    * where they are without the in/out verdict, and never says "needs HR
    * approval" about a punch that will not need it.
    */
-  const geoTagOnly = employee?.role === 'team-lead';
+  const geoTagOnly = isLead;
   // The drawing needs a definite inside/outside. Before a fix arrives there
   // is no answer, and `false` would draw the dot as OUT of the fence -- an
   // amber ring and a warning tint for a state that is merely unknown. For a
@@ -445,7 +478,8 @@ export function ClockPanel({ autoPunch, onAutoPunchStarted, variant = 'full' }: 
       if (pendingAction === 'clock-in' && !at) throw new Error('Missing required data');
       const input = {
         employee_id: employee.id,
-        store_code: store.store_code,
+        // A team lead's punch names the store they picked for it.
+        store_code: isLead ? (punchStoreCode.current ?? store.store_code) : store.store_code,
         ...(pendingAction === 'clock-in' && at
           ? { latitude: at.latitude, longitude: at.longitude, accuracy_m: at.accuracy ?? null }
           : {}),
@@ -510,6 +544,11 @@ export function ClockPanel({ autoPunch, onAutoPunchStarted, variant = 'full' }: 
       // The one that was invisible. A punch that did not land is the single
       // most important thing this screen ever has to say.
       const code = getApiErrorCode(err);
+      // HR took that store off the lead since the list was read: re-read it, so the next pick is right.
+      if (code === 'STORE_NOT_ASSIGNED') {
+        punchStoreCode.current = null;
+        void useAuthStore.getState().refreshProfile();
+      }
       // A genuine appearance change reads exactly like these two codes on
       // the phone -- a mismatch, or the lockout a run of them trips -- and
       // "try again" is not the fix for either. Point at the one self-service
@@ -571,6 +610,7 @@ export function ClockPanel({ autoPunch, onAutoPunchStarted, variant = 'full' }: 
         onRetry: retryable
           ? () => {
               setOutcome(null);
+              reuseStore.current = code !== 'STORE_NOT_ASSIGNED';
               // After this card has faded out: a camera Modal presented while
               // another is still closing is dropped on iOS (see cameraDismissed).
               setTimeout(() => openPunchRef.current(action), 450);
@@ -619,7 +659,8 @@ export function ClockPanel({ autoPunch, onAutoPunchStarted, variant = 'full' }: 
       if (!employee || !store) throw new Error('Missing required data');
       const input = {
         employee_id: employee.id,
-        store_code: store.store_code,
+        // A break belongs to the store the shift is at, which for a team lead may not be the one on screen.
+        store_code: isLead ? (openShiftStoreCode ?? store.store_code) : store.store_code,
         device_id: 'mobile-app',
       };
       return action === 'break-start' ? startBreak(input) : endBreak(input);
@@ -647,6 +688,7 @@ export function ClockPanel({ autoPunch, onAutoPunchStarted, variant = 'full' }: 
     onError: (err) => {
       setBanner({ tone: 'warning', text: getApiErrorMessage(err) });
       if (getApiErrorCode(err)?.startsWith('PHONE_')) void refreshPhone();
+      if (getApiErrorCode(err) === 'STORE_NOT_ASSIGNED') void useAuthStore.getState().refreshProfile();
     },
   });
 
@@ -666,10 +708,30 @@ export function ClockPanel({ autoPunch, onAutoPunchStarted, variant = 'full' }: 
    */
   const openPunch = useCallback(
     async (action: 'clock-in' | 'clock-out') => {
-      if (preparing || pendingAction || punchMutation.isPending) return;
+      if (preparing || pendingAction || punchMutation.isPending || pickerFor) return;
       if (phoneBlocked) {
         setToast({ tone: 'warning', text: phoneRefusalText });
         return;
+      }
+      /*
+       * TEAM LEADS: WHICH STORE, BEFORE ANYTHING ELSE.
+       *
+       * Asked before the location check and the camera, so nobody takes a
+       * selfie for the wrong store. One store: no question. Cancelling the
+       * sheet cancels the punch. The answer is remembered as the next default.
+       */
+      let siteName = store?.name;
+      if (isLead) {
+        const keep = reuseStore.current && !!punchStoreCode.current;
+        reuseStore.current = false;
+        if (!keep) {
+          const code = punchStore.sites.length === 1 ? punchStore.sites[0].store_code : await askStore(action);
+          if (!code) return;
+          punchStoreCode.current = code;
+        }
+        const picked = punchStore.sites.find((s) => s.store_code === punchStoreCode.current);
+        siteName = picked?.name ?? siteName;
+        if (punchStoreCode.current) punchStore.choose(punchStoreCode.current);
       }
       setPreparing(action);
       try {
@@ -689,7 +751,7 @@ export function ClockPanel({ autoPunch, onAutoPunchStarted, variant = 'full' }: 
           const copy = locationCopy(problem);
           Alert.alert(
             t('clock.inNeedsLocationTitle'),
-            t('clock.inNeedsLocationBody', { site: store?.name ?? t('clock.yourSite') }) + '\n\n' + copy.detail,
+            t('clock.inNeedsLocationBody', { site: siteName ?? t('clock.yourSite') }) + '\n\n' + copy.detail,
             [
               { text: t('common.cancel'), style: 'cancel' },
               {
@@ -733,7 +795,7 @@ export function ClockPanel({ autoPunch, onAutoPunchStarted, variant = 'full' }: 
     },
     // locationCopy and t are plain render-scoped helpers, so they are always
     // current; the state and values the handler itself reads are listed.
-    [preparing, pendingAction, punchMutation.isPending, location, fixLocation, store?.name, phoneBlocked, phoneRefusalText]
+    [preparing, pendingAction, punchMutation.isPending, pickerFor, location, fixLocation, store?.name, phoneBlocked, phoneRefusalText, isLead, punchStore.sites, punchStore.choose, askStore]
   );
   openPunchRef.current = (action) => void openPunch(action);
 
@@ -846,10 +908,31 @@ export function ClockPanel({ autoPunch, onAutoPunchStarted, variant = 'full' }: 
   const busyLabel =
     preparing === 'clock-in' ? t('clock.locating') : t('common.checking');
 
-  if (!employee || !store) return null;
+  if (!employee) return null;
+  /* A team lead with no store yet cannot punch: HR assigns the stores they visit. */
+  if (isLead && punchStore.sites.length === 0) {
+    return (
+      <View style={styles.wrap}>
+        <StatusBanner tone="warn" icon="storefront-outline" title={t('clock.noStoresTitle')} detail={t('clock.noStoresBody')} />
+      </View>
+    );
+  }
+  if (!store) return null;
 
   return (
     <View style={styles.wrap}>
+      {isLead ? (
+        <StorePickerSheet
+          visible={pickerFor !== null}
+          action={pickerFor ?? 'clock-in'}
+          sites={punchStore.sites}
+          initial={pickerInitial}
+          openStoreCode={openShiftStoreCode}
+          onConfirm={settleStore}
+          onCancel={() => settleStore(null)}
+        />
+      ) : null}
+
       <BackgroundLocationDisclosure
         visible={disclosureVisible}
         onAccept={() => settleDisclosure(true)}
@@ -884,6 +967,31 @@ export function ClockPanel({ autoPunch, onAutoPunchStarted, variant = 'full' }: 
         }
         detail={reachability === 'offline' ? t('net.offlineDetail') : null}
       />
+
+      {/* TEAM LEADS: the store this punch is for, and the way to change it. The
+          location is recorded against it, never judged by its fence. While a
+          shift is open it is that shift's store (changed at punch out). */}
+      {isLead ? (
+        <View style={styles.storeRow}>
+          <View style={styles.storeRowText}>
+            <Text style={styles.storeRowLabel}>
+              {isCurrentlyClockedIn ? t('clock.shiftAt') : t('clock.workingAt')}
+            </Text>
+            <Text style={styles.storeRowName} numberOfLines={1}>{storeLabel(store)}</Text>
+            <Text style={styles.storeRowNote}>{t('clock.recordedAtStore')}</Text>
+          </View>
+          {!isCurrentlyClockedIn && punchStore.sites.length > 1 ? (
+            <Pressable
+              onPress={() => void askStore('change').then((code) => { if (code) punchStore.choose(code); })}
+              accessibilityRole="button"
+              accessibilityLabel={t('clock.changeStore')}
+              style={({ pressed }) => [styles.storeRowChange, pressed && { opacity: 0.7 }]}
+            >
+              <Text style={styles.storeRowChangeText}>{t('clock.changeStore')}</Text>
+            </Pressable>
+          ) : null}
+        </View>
+      ) : null}
 
       {/* Kept, but folded into the shift line below the tiles rather than
           leading the screen -- which shift you are on is context, not the
@@ -1277,6 +1385,16 @@ function makeStyles(colors: ColorScheme) {
   geoInside: { color: colors.successText },
   geoOutside: { color: colors.dangerText },
   geoDetail: { fontSize: 11, color: colors.slate500, marginTop: 4 },
+  storeRow: {
+    flexDirection: 'row', alignItems: 'center', gap: 12,
+    backgroundColor: colors.brand[50], borderRadius: radii.md, padding: 12,
+  },
+  storeRowText: { flex: 1 },
+  storeRowLabel: { fontSize: 10.5, fontWeight: '800', letterSpacing: 0.6, textTransform: 'uppercase', color: colors.slate500 },
+  storeRowName: { fontSize: 15, fontWeight: '800', color: colors.textLight, marginTop: 2 },
+  storeRowNote: { fontSize: 11.5, color: colors.slate500, marginTop: 2 },
+  storeRowChange: { paddingVertical: 8, paddingHorizontal: 14, borderRadius: radii.pill, backgroundColor: colors.brand[700] },
+  storeRowChangeText: { fontSize: 12.5, fontWeight: '800', color: colors.white },
   geoWarning: { fontSize: 11, color: colors.warningText, marginTop: 8, textAlign: 'center', fontWeight: '600' },
   actionsRow: { width: '100%' },
   breakRow: { flexDirection: 'row', gap: 12 },

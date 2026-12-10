@@ -10,6 +10,7 @@ import { Toast, ToastState } from '../../components/Toast';
 import { ColorScheme, radii } from '../../theme/tokens';
 import { useThemeStore } from '../../stores/themeStore';
 import { useAuthStore } from '../../stores/authStore';
+import { usePunchStore } from '../../hooks/usePunchStore';
 import {
   cancelRegularisation,
   getAttendanceHistory,
@@ -93,7 +94,8 @@ export function RegularisePanel({ initialDate }: { initialDate?: string } = {}) 
   const styles = useMemo(() => makeStyles(colors), [colors]);
   const t = useT();
   const employee = useAuthStore((s) => s.employee);
-  const store = useAuthStore((s) => s.store);
+  /* A team lead has no single site: the store they are working at stands in (see usePunchStore). */
+  const store = usePunchStore().current;
   const profile = useAuthStore((s) => s.profile);
   const queryClient = useQueryClient();
 
@@ -171,7 +173,8 @@ export function RegularisePanel({ initialDate }: { initialDate?: string } = {}) 
   const submitMutation = useMutation({
     mutationFn: async () =>
       submitRegularisation({
-        store_code: store!.store_code,
+        // A team lead's correction belongs to the store that day was worked at, when the day says.
+        store_code: day.storeCode ?? store!.store_code,
         mark_date: markDate,
         request_type: requestType,
         requested_clock_in:

@@ -5,6 +5,7 @@ import { useShiftStore } from '../stores/shiftStore';
 import { useNotificationsStore } from '../stores/notificationsStore';
 import { useConsentStore } from '../stores/consentStore';
 import { getNotifications } from '../native/notificationsModule';
+import { clearLastStores } from './teamLeadStore';
 
 /**
  * End the session on the server as well as on the phone (STORE-011).
@@ -61,6 +62,7 @@ export async function wipeUserData(): Promise<void> {
     () => useNotificationsStore.getState().clear(),
     () => useConsentStore.getState().clearConsents(),
     () => getNotifications()?.cancelAllScheduledNotificationsAsync(),
+    () => clearLastStores(),
     () => clearCachedFiles(),
   ];
   for (const step of steps) {

@@ -8,6 +8,7 @@ import { Card } from '../../components/ui';
 import { ColorScheme, radii } from '../../theme/tokens';
 import { useThemeStore } from '../../stores/themeStore';
 import { useAuthStore } from '../../stores/authStore';
+import { usePunchStore } from '../../hooks/usePunchStore';
 import { getAttendanceHistory } from '../../api/attendance.api';
 import { getLatestMarkOfTypes, SHIFT_TYPES } from '../../utils/attendanceStatus';
 import { formatClockTime, formatDateLong, formatTime, toLocalDateKey } from '../../utils/datetime';
@@ -34,7 +35,8 @@ const initialsOf = (first?: string, last?: string) =>
 
 export function HomeScreen() {
   const employee = useAuthStore((s) => s.employee);
-  const store = useAuthStore((s) => s.store);
+  /* A team lead has no single site: the store they are working at stands in (see usePunchStore). */
+  const store = usePunchStore().current;
   const profile = useAuthStore((s) => s.profile);
   const colors = useThemeStore((s) => s.colors);
   const t = useT();

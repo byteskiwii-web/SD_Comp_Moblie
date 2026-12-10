@@ -54,6 +54,24 @@ export async function changeOwnPassword(current_password: string, new_password: 
  * So it refreshes what it can answer for and leaves the rest of the cached
  * record alone rather than blanking fields it was never asked about.
  */
+/**
+ * A store a team lead may punch at: their own, plus the ones HR assigned.
+ *
+ * Coordinates arrive as numbers here (login's `store` carries them as strings),
+ * and null for a store HR has not pinned yet -- a team lead is geo-tagged, never
+ * fence-checked, so a store without a pin still works; only the distance line
+ * has nothing to measure.
+ */
+export type AssignedStore = {
+  storeCode: string;
+  name: string;
+  city: string | null;
+  state: string | null;
+  lat: number | null;
+  lng: number | null;
+  geofenceRadiusM: number | null;
+};
+
 export type Me = {
   id: string;
   name: string | null;
@@ -61,6 +79,13 @@ export type Me = {
   /** Still holding a password somebody else chose. See login(). */
   mustChangePassword?: boolean;
   storeCode: string | null;
+  /**
+   * The stores a TEAM LEAD may punch at, their own site first. Always an array
+   * from a current server (empty for every other role); absent from an older
+   * one, which is why it is optional -- absent means "not said", and the lead's
+   * own site stands as their only choice.
+   */
+  assignedStores?: AssignedStore[];
   /**
    * The site, in the same shape login returns. Absent from a server older
    * than this field, which is why it is optional: absent means "not said",
