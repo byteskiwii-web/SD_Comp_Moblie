@@ -80,6 +80,7 @@ export function ApplyLeaveSheet({
   onApplied,
   bucketAvailable = 0,
   initialType = 'unpaid',
+  initialDate = null,
   weekOffDay = null,
 }: {
   visible: boolean;
@@ -89,6 +90,12 @@ export function ApplyLeaveSheet({
   bucketAvailable?: number;
   /** The type the form opens on -- Week off when opened from the week-off card. */
   initialType?: LeaveType;
+  /**
+   * A day to open the form on (start and end), e.g. a missed day sent from
+   * Home's "days that need your attention". A single past day is a valid
+   * request: the server accepts leave up to LEAVE_MAX_BACKDATE_DAYS back.
+   */
+  initialDate?: string | null;
   /** The fixed weekly off in force (ISO weekday), so it is not counted or re-chosen. */
   weekOffDay?: number | null;
 }) {
@@ -116,12 +123,12 @@ export function ApplyLeaveSheet({
     if (!visible) return;
     setLeaveType(initialType);
     setScope('week');
-    setStartDate(toLocalDateKey());
-    setEndDate(toLocalDateKey());
+    setStartDate(initialDate ?? toLocalDateKey());
+    setEndDate(initialDate ?? toLocalDateKey());
     setHalfDay(false);
     setReason('');
     setError(null);
-  }, [visible, initialType]);
+  }, [visible, initialType, initialDate]);
 
   // Keeping the end on or after the start, rather than letting somebody build
   // an invalid range and refusing it on submit. A week off is one date, so its

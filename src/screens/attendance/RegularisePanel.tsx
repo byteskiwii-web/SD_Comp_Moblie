@@ -191,6 +191,8 @@ export function RegularisePanel({ initialDate }: { initialDate?: string } = {}) 
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['regularisation-mine', employee?.id] });
       queryClient.invalidateQueries({ queryKey: ['attendance-day', employee?.id, markDate] });
+      // The day no longer needs sorting out -- drop it from Home's list.
+      queryClient.invalidateQueries({ queryKey: ['attendance-attention'] });
       setToast({ tone: 'success', text: tr('reg.submitted') });
       setJustSubmitted(true);
       setReason('');
@@ -212,6 +214,8 @@ export function RegularisePanel({ initialDate }: { initialDate?: string } = {}) 
     mutationFn: (id: string) => cancelRegularisation(id),
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['regularisation-mine', employee?.id] });
+      // A withdrawn request puts the day back on Home's list.
+      queryClient.invalidateQueries({ queryKey: ['attendance-attention'] });
       setToast({ tone: 'success', text: tr('reg.withdrawn') });
     },
     onError: (err) => setToast({ tone: 'warning', text: getApiErrorMessage(err) }),

@@ -326,3 +326,32 @@ export async function getMyRegularisations(employeeId: string, month?: string) {
   });
   return { items: res.data.data, allowance: res.data.meta ?? {} };
 }
+
+/**
+ * Days in the last week that still need the employee to do something: a
+ * punch-out never made, a punch-in never made, or no punch at all. The server
+ * already leaves out any day with a pending or approved correction, or any
+ * leave request, so every item here is genuinely unanswered.
+ *
+ *   missed-out  clocked in, never clocked out
+ *   missed-in   a clock-out with no clock-in
+ *   no-punch    an expected working day with no punch at all
+ */
+export type AttentionKind = 'missed-out' | 'missed-in' | 'no-punch';
+export type AttentionDay = {
+  date: string;
+  kind: AttentionKind;
+  in: string | null;
+  out: string | null;
+};
+export type AttendanceAttention = {
+  from: string;
+  to: string;
+  lookbackDays: number;
+  items: AttentionDay[];
+};
+
+export async function getMyAttention(): Promise<AttendanceAttention> {
+  const res = await apiClient.get<{ success: true; data: AttendanceAttention }>('/attendance/me/attention');
+  return res.data.data;
+}

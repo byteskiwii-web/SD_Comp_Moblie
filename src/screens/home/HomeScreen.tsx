@@ -24,7 +24,7 @@ import { ClockPanel } from '../attendance/ClockPanel';
 import { TourScrollView, TourTarget } from '../../components/tour/TourTarget';
 import { Skeleton, SkeletonRows } from '../../components/Skeleton';
 import { TeamLeaveCard } from './TeamLeaveCard';
-import { MissedPunchOutNote } from './MissedPunchOutNote';
+import { AttendanceAttention } from './AttendanceAttention';
 import { PanGraceBanner } from './PanGraceBanner';
 import { useOnNewDay } from '../../hooks/useOnNewDay';
 import { useT } from '../../i18n';
@@ -70,8 +70,9 @@ export function HomeScreen() {
         queryClient.invalidateQueries({ queryKey: ['leave-summary'] }),
         queryClient.invalidateQueries({ queryKey: ['policies-outstanding'] }),
         queryClient.invalidateQueries({ queryKey: ['kudos-mine'] }),
-        // MissedPunchOutNote's two reads.
+        // ClockPanel's missed punch-out read, and the days-to-sort-out list.
         queryClient.invalidateQueries({ queryKey: ['attendance-day'] }),
+        queryClient.invalidateQueries({ queryKey: ['attendance-attention'] }),
         queryClient.invalidateQueries({ queryKey: ['regularisation-mine'] }),
       ]),
     [queryClient]
@@ -242,7 +243,7 @@ export function HomeScreen() {
           </View>
         </TourTarget>
 
-        <MissedPunchOutNote />
+        <AttendanceAttention />
 
         <PanGraceBanner />
 

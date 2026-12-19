@@ -1,7 +1,7 @@
-import React, { useCallback, useMemo, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { Pressable, RefreshControl, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { useFocusEffect } from '@react-navigation/native';
+import { useFocusEffect, useNavigation, useRoute } from '@react-navigation/native';
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { ColorScheme, radii } from '../../theme/tokens';
@@ -92,6 +92,20 @@ export function LeaveScreen() {
   /* Which type the form opens on: Unpaid from the header button, Week off from
      the week-off card's "Use" -- the person already said what they want. */
   const [applyType, setApplyType] = useState<LeaveType>('unpaid');
+  /* A day to open the form on, sent from Home's "days that need your
+     attention" as `applyDate`. Taken once and cleared from the route, so
+     coming back to this tab later does not reopen the form. */
+  const [applyDate, setApplyDate] = useState<string | null>(null);
+  const route = useRoute<any>();
+  const navigation = useNavigation<any>();
+  const arrivedFor: string | undefined = route.params?.applyDate;
+  useEffect(() => {
+    if (!arrivedFor) return;
+    setApplyType('unpaid');
+    setApplyDate(arrivedFor);
+    setApplyOpen(true);
+    navigation.setParams({ applyDate: undefined });
+  }, [arrivedFor, navigation]);
   const [error, setError] = useState<string | null>(null);
   const employee = useAuthStore((st) => st.employee);
   const colors = useThemeStore((s) => s.colors);
@@ -352,12 +366,16 @@ export function LeaveScreen() {
       <ApplyLeaveSheet
         visible={applyOpen}
         initialType={applyType}
+        initialDate={applyDate}
         // Always this month's bucket: it is the only one that can be spent.
         bucketAvailable={summaryQuery.data?.weekOffBucket?.available ?? 0}
         weekOffDay={summaryQuery.data?.weekOffDay ?? null}
-        onClose={() => setApplyOpen(false)}
+        onClose={() => { setApplyOpen(false); setApplyDate(null); }}
         onApplied={() => {
           setApplyOpen(false);
+          setApplyDate(null);
+          // The day is settled -- drop it from Home's list.
+          queryClient.invalidateQueries({ queryKey: ['attendance-attention'] });
           queryClient.invalidateQueries({ queryKey: ['leave'] });
           queryClient.invalidateQueries({ queryKey: ['leave-summary'] });
         }}
