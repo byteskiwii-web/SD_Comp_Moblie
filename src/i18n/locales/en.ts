@@ -374,6 +374,14 @@ export const en = {
   'kyc.notChecked': 'Not checked',
 
   'pan.intro': 'Enter your PAN exactly as it appears on your card.',
+
+  'pan.reminderTitle': '{days} days left to add your PAN and Aadhaar',
+
+  'pan.reminderBody': 'Add them by {date}. After that HR will contact you and clock-in can be paused.',
+
+  'pan.reminderOverdueTitle': 'Add your PAN and Aadhaar now',
+
+  'pan.reminderOverdueBody': 'The date has passed. HR will contact you, and your clock-in can be paused.',
   'pan.introCombined': 'Enter your PAN and Aadhaar exactly as they appear on your cards. Both are verified together.',
   'pan.number': 'PAN Number',
   'pan.name': 'Name as per PAN',
@@ -874,6 +882,13 @@ export const en = {
   'checklist.hint.bank': 'Account number and IFSC',
   'checklist.hint.face': 'Take a clear selfie for attendance',
   'checklist.hint.approval': 'HR checks your details',
+  'checklist.panGraceTitle': 'You can add your PAN and Aadhaar later',
+  'checklist.panGraceBody': 'You can start work now and add your PAN and Aadhaar by {date} ({days} days left). If you skip them, HR will contact you. After this date your clock-in can be paused until you add them.',
+  'checklist.panOverdueTitle': 'Your PAN and Aadhaar date has passed',
+  'checklist.panOverdueBody': 'The date has passed. Add your PAN and Aadhaar now. HR will contact you, and your clock-in can be paused.',
+  'checklist.panBlockedTitle': 'Clock-in is paused until you add your PAN and Aadhaar',
+  'checklist.panBlockedBody': 'HR has paused your clock-in because your PAN and Aadhaar were not added in time. Add them to start clocking in again, or contact HR.',
+  'checklist.panAddNow': 'Add my PAN and Aadhaar now',
   'tour.stepOf': 'STEP {current} OF {total}',
   'punch.in': 'Punch In',
   'punch.out': 'Punch Out',
@@ -987,6 +1002,7 @@ export const en = {
   'err.CLOCK_OUT_TOO_LATE': 'It is too late to punch out now. Go to Regularise and enter the time you left.',
   'err.ONBOARDING_INCOMPLETE': 'Your account set-up is not finished. Please complete all the steps first.',
   'err.ONBOARDING_WAITING_HR': 'HR has not approved your account yet. You will get a message when they do.',
+  'err.ONBOARDING_PAN_PAUSED': 'Clock-in is paused until you add your PAN and Aadhaar. Open Profile and add them, or contact HR.',
   'err.FACE_NOT_DETECTED': 'We could not see your face. Stand in good light, look at the camera and try again.',
   'err.FACE_NOT_FRONTAL': 'Your face was turned to the side. Look straight at the camera and try again.',
   'err.FACE_NOT_RECOGNISED': 'Your face did not match. Look straight at the camera and try again.',

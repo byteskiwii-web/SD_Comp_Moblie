@@ -315,6 +315,22 @@ export type OnboardingStatus = {
   missing: OnboardingStep[];
   approvalStatus: string | null;
   approvalRejectionReason: string | null;
+  /**
+   * The PAN grace: a field employee may clock in for 30 days without a
+   * verified PAN. null when PAN is verified or it does not apply; absent on a
+   * server older than this field (so every reader treats a missing value as
+   * "no grace"). `grace` and `overdue` still clock in (HR decides what happens
+   * after the date); `blocked` is HR's confirmed pause -- `missing` then
+   * contains 'pan'. `daysLeft` is negative once overdue.
+   */
+  panGrace?: PanGrace | null;
+};
+
+export type PanGrace = {
+  state: 'grace' | 'overdue' | 'blocked';
+  dueAt: string;
+  daysLeft: number;
+  blockedAt: string | null;
 };
 
 export async function getMyOnboarding() {

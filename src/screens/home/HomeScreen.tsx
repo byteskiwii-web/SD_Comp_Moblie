@@ -25,6 +25,7 @@ import { TourScrollView, TourTarget } from '../../components/tour/TourTarget';
 import { Skeleton, SkeletonRows } from '../../components/Skeleton';
 import { TeamLeaveCard } from './TeamLeaveCard';
 import { MissedPunchOutNote } from './MissedPunchOutNote';
+import { PanGraceBanner } from './PanGraceBanner';
 import { useOnNewDay } from '../../hooks/useOnNewDay';
 import { useT } from '../../i18n';
 
@@ -242,6 +243,8 @@ export function HomeScreen() {
         </TourTarget>
 
         <MissedPunchOutNote />
+
+        <PanGraceBanner />
 
         {/* THE PUNCH ITSELF, NOT A ROUTE TO IT.
             This used to be a row that navigated to the Attendance tab and

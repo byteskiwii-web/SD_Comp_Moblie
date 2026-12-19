@@ -351,6 +351,14 @@ export const te: Catalogue = {
   'kyc.notChecked': 'తనిఖీ చేయలేదు',
 
   'pan.intro': 'మీ కార్డుపై ముద్రించినట్లుగానే PAN నమోదు చేయండి.',
+
+  'pan.reminderTitle': '{days} days left to add your PAN and Aadhaar',
+
+  'pan.reminderBody': 'Add them by {date}. After that HR will contact you and clock-in can be paused.',
+
+  'pan.reminderOverdueTitle': 'Add your PAN and Aadhaar now',
+
+  'pan.reminderOverdueBody': 'The date has passed. HR will contact you, and your clock-in can be paused.',
   'pan.introCombined': 'మీ కార్డుపై ముద్రించినట్లుగానే PAN మరియు ఆధార్ నమోదు చేయండి. రెండూ కలిసి ధృవీకరించబడతాయి.',
   'pan.number': 'PAN నంబర్',
   'pan.name': 'PAN ప్రకారం పేరు',
@@ -855,6 +863,13 @@ export const te: Catalogue = {
   'checklist.hint.bank': 'ఖాతా నంబర్ మరియు IFSC',
   'checklist.hint.face': 'హాజరు కోసం స్పష్టమైన సెల్ఫీ తీయండి',
   'checklist.hint.approval': 'HR మీ వివరాలను తనిఖీ చేస్తుంది',
+  'checklist.panGraceTitle': 'You can add your PAN and Aadhaar later',
+  'checklist.panGraceBody': 'You can start work now and add your PAN and Aadhaar by {date} ({days} days left). If you skip them, HR will contact you. After this date your clock-in can be paused until you add them.',
+  'checklist.panOverdueTitle': 'Your PAN and Aadhaar date has passed',
+  'checklist.panOverdueBody': 'The date has passed. Add your PAN and Aadhaar now. HR will contact you, and your clock-in can be paused.',
+  'checklist.panBlockedTitle': 'Clock-in is paused until you add your PAN and Aadhaar',
+  'checklist.panBlockedBody': 'HR has paused your clock-in because your PAN and Aadhaar were not added in time. Add them to start clocking in again, or contact HR.',
+  'checklist.panAddNow': 'Add my PAN and Aadhaar now',
   'tour.stepOf': 'దశ {current} / {total}',
   'punch.in': 'పంచ్ ఇన్',
   'punch.out': 'పంచ్ అవుట్',
@@ -968,6 +983,7 @@ export const te: Catalogue = {
   'err.CLOCK_OUT_TOO_LATE': 'ఇప్పుడు పంచ్ అవుట్ చేయడానికి చాలా ఆలస్యమైంది. "సవరణ"కి వెళ్లి మీరు బయలుదేరిన సమయం ఇవ్వండి.',
   'err.ONBOARDING_INCOMPLETE': 'మీ ఖాతా సెటప్ పూర్తి కాలేదు. ముందుగా అన్ని దశలు పూర్తి చేయండి.',
   'err.ONBOARDING_WAITING_HR': 'HR ఇంకా మీ ఖాతాను ఆమోదించలేదు. ఆమోదించినప్పుడు మీకు సందేశం వస్తుంది.',
+  'err.ONBOARDING_PAN_PAUSED': 'Clock-in is paused until you add your PAN and Aadhaar. Open Profile and add them, or contact HR.',
   'err.FACE_NOT_DETECTED': 'మీ ముఖం కనిపించలేదు. మంచి వెలుతురులో కెమెరా వైపు చూసి మళ్లీ ప్రయత్నించండి.',
   'err.FACE_NOT_FRONTAL': 'మీ ముఖం పక్కకు తిరిగి ఉంది. నేరుగా కెమెరా వైపు చూసి మళ్లీ ప్రయత్నించండి.',
   'err.FACE_NOT_RECOGNISED': 'మీ ముఖం సరిపోలలేదు. నేరుగా కెమెరా వైపు చూసి మళ్లీ ప్రయత్నించండి.',

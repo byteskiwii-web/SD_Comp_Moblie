@@ -303,7 +303,13 @@ function translatedError(code: string | undefined, details: unknown): string | u
   const plain = details && typeof details === 'object' && !Array.isArray(details) ? (details as Record<string, unknown>) : {};
   const missing = plain.missing;
   const onlyApproval = Array.isArray(missing) && missing.length === 1 && missing[0] === 'approval';
-  const key = 'err.' + (code === 'ONBOARDING_INCOMPLETE' && onlyApproval ? 'ONBOARDING_WAITING_HR' : ERROR_ALIASES[code] ?? code);
+  // HR paused clock-in because PAN and Aadhaar were not added in time: say so, not "finish set-up".
+  // (The grace covers PAN, Aadhaar and the link; bank, face and the profile are never waived.)
+  const panPaused = Array.isArray(missing) && (missing.includes('pan') || missing.includes('aadhaar'))
+    && !missing.includes('profile') && !missing.includes('bank') && !missing.includes('face');
+  const key = 'err.' + (code === 'ONBOARDING_INCOMPLETE' && onlyApproval ? 'ONBOARDING_WAITING_HR'
+    : code === 'ONBOARDING_INCOMPLETE' && panPaused ? 'ONBOARDING_PAN_PAUSED'
+      : ERROR_ALIASES[code] ?? code);
   if (!hasTranslation(key)) return undefined;
   const vars: Record<string, string | number> = {};
   for (const [k, v] of Object.entries(plain)) {

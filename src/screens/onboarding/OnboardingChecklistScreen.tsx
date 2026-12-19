@@ -15,6 +15,8 @@ import { useOnboardingGate } from '../../hooks/useOnboardingGate';
 import type { OnboardingStep } from '../../api/auth.api';
 import { getKycStatus } from '../../api/verification.api';
 import { useT, type TKey } from '../../i18n';
+import { formatDateLong } from '../../utils/datetime';
+import { isPanWaived, panGraceOf } from '../../utils/panGrace';
 
 /**
  * The one screen a new employee sees until they can clock in.
@@ -92,6 +94,12 @@ export function OnboardingChecklistScreen() {
   const ROUTE = React.useMemo(() => routesFor(combinedPanAadhaar), [combinedPanAadhaar]);
 
   const steps = status?.steps;
+  /* The PAN grace: while it runs (or is overdue and HR has not acted) PAN,
+     Aadhaar and the link between them do not hold anyone back -- the provider
+     only verifies Aadhaar together with PAN. Bank and face still do. */
+  const grace = panGraceOf(status);
+  const panWaived = isPanWaived(grace);
+  const stepDone = (s: OnboardingStep): boolean => Boolean(steps?.[s]) || (panWaived && (s === 'pan' || s === 'aadhaar' || s === 'link'));
   /* Only what the server is holding them to, in checklist order. A server with
      verification switched off enforces profile and HR approval alone, and the
      four KYC rows would otherwise sit here forever with no way to tick them. */
@@ -102,7 +110,7 @@ export function OnboardingChecklistScreen() {
   const displayRows = React.useMemo(() => toDisplayRows(rows, combinedPanAadhaar), [rows, combinedPanAadhaar]);
   /** The merged row is done only once every underlying step it stands in for is done. */
   const isDisplayDone = (step: DisplayStep): boolean =>
-    step === 'panAadhaar' ? PAN_GROUP.every((s) => !rows.includes(s) || Boolean(steps?.[s])) : Boolean(steps?.[step]);
+    step === 'panAadhaar' ? PAN_GROUP.every((s) => !rows.includes(s) || stepDone(s)) : stepDone(step);
   const displayRoute = (step: DisplayStep): string | undefined => (step === 'panAadhaar' ? ROUTE.pan : ROUTE[step]);
   const done = displayRows.filter((s) => isDisplayDone(s)).length;
   const rejected = status?.approvalStatus === 'rejected';
@@ -151,6 +159,33 @@ export function OnboardingChecklistScreen() {
         <Text style={styles.hello}>{t('checklist.hello', { name: employee?.first_name ?? '' })}</Text>
         <Text style={styles.title}>{t('checklist.title')}</Text>
         <Text style={styles.body}>{t('checklist.body')}</Text>
+
+        {grace?.state === 'blocked' ? (
+          <View style={styles.holdCard} accessibilityRole="alert">
+            <Ionicons name="pause-circle" size={22} color={colors.warningText} />
+            <View style={styles.holdBody}>
+              <Text style={styles.holdTitle}>{t('checklist.panBlockedTitle')}</Text>
+              <Text style={styles.holdText}>{t('checklist.panBlockedBody')}</Text>
+              <View style={styles.noticeAction}>
+                <Button title={t('checklist.panAddNow')} onPress={() => navigation.navigate('PanVerify')} />
+              </View>
+            </View>
+          </View>
+        ) : grace ? (
+          <View style={styles.graceCard}>
+            <Ionicons name="time-outline" size={22} color={colors.brand[700]} />
+            <View style={styles.holdBody}>
+              <Text style={styles.graceTitle}>
+                {grace.state === 'overdue' ? t('checklist.panOverdueTitle') : t('checklist.panGraceTitle')}
+              </Text>
+              <Text style={styles.holdText}>
+                {grace.state === 'overdue'
+                  ? t('checklist.panOverdueBody')
+                  : t('checklist.panGraceBody', { date: formatDateLong(grace.dueAt), days: Math.max(0, grace.daysLeft) })}
+              </Text>
+            </View>
+          </View>
+        ) : null}
 
         {held ? (
           <View style={styles.holdCard} accessibilityRole="alert">
@@ -266,6 +301,9 @@ function makeStyles(colors: ColorScheme) {
     cta: { marginTop: 4 },
     waitCard: { flexDirection: 'row', alignItems: 'center', gap: 10, backgroundColor: colors.successBg, borderRadius: radii.md, padding: 14 },
     waitText: { flex: 1, fontSize: 12.5, fontWeight: '600', color: colors.slate700, lineHeight: 18 },
+    graceCard: { flexDirection: 'row', alignItems: 'flex-start', gap: 10, backgroundColor: colors.brand[50], borderRadius: radii.md, padding: 14, marginBottom: 14 },
+    graceTitle: { fontSize: 13.5, fontWeight: '800', color: colors.brand[700], marginBottom: 3 },
+    noticeAction: { marginTop: 10 },
     holdCard: { flexDirection: 'row', alignItems: 'flex-start', gap: 10, backgroundColor: colors.warningBg, borderRadius: radii.md, padding: 14, marginBottom: 14 },
     holdBody: { flex: 1 },
     holdTitle: { fontSize: 13.5, fontWeight: '800', color: colors.warningText, marginBottom: 3 },

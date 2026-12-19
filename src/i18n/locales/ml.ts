@@ -351,6 +351,14 @@ export const ml: Catalogue = {
   'kyc.notChecked': 'പരിശോധിച്ചിട്ടില്ല',
 
   'pan.intro': 'നിങ്ങളുടെ കാർഡിൽ അച്ചടിച്ചിരിക്കുന്നത് പോലെ തന്നെ PAN നൽകുക.',
+
+  'pan.reminderTitle': '{days} days left to add your PAN and Aadhaar',
+
+  'pan.reminderBody': 'Add them by {date}. After that HR will contact you and clock-in can be paused.',
+
+  'pan.reminderOverdueTitle': 'Add your PAN and Aadhaar now',
+
+  'pan.reminderOverdueBody': 'The date has passed. HR will contact you, and your clock-in can be paused.',
   'pan.introCombined': 'നിങ്ങളുടെ കാർഡിൽ അച്ചടിച്ചിരിക്കുന്നത് പോലെ തന്നെ PAN ഉം ആധാറും നൽകുക. രണ്ടും ഒരുമിച്ച് പരിശോധിക്കും.',
   'pan.number': 'PAN നമ്പർ',
   'pan.name': 'PAN പ്രകാരമുള്ള പേര്',
@@ -855,6 +863,13 @@ export const ml: Catalogue = {
   'checklist.hint.bank': 'അക്കൗണ്ട് നമ്പറും IFSC-യും',
   'checklist.hint.face': 'ഹാജർ രേഖപ്പെടുത്താൻ വ്യക്തമായ സെൽഫി എടുക്കുക',
   'checklist.hint.approval': 'HR നിങ്ങളുടെ വിവരങ്ങൾ പരിശോധിക്കുന്നു',
+  'checklist.panGraceTitle': 'You can add your PAN and Aadhaar later',
+  'checklist.panGraceBody': 'You can start work now and add your PAN and Aadhaar by {date} ({days} days left). If you skip them, HR will contact you. After this date your clock-in can be paused until you add them.',
+  'checklist.panOverdueTitle': 'Your PAN and Aadhaar date has passed',
+  'checklist.panOverdueBody': 'The date has passed. Add your PAN and Aadhaar now. HR will contact you, and your clock-in can be paused.',
+  'checklist.panBlockedTitle': 'Clock-in is paused until you add your PAN and Aadhaar',
+  'checklist.panBlockedBody': 'HR has paused your clock-in because your PAN and Aadhaar were not added in time. Add them to start clocking in again, or contact HR.',
+  'checklist.panAddNow': 'Add my PAN and Aadhaar now',
   'tour.stepOf': 'ഘട്ടം {current} / {total}',
   'punch.in': 'പഞ്ച് ഇൻ',
   'punch.out': 'പഞ്ച് ഔട്ട്',
@@ -968,6 +983,7 @@ export const ml: Catalogue = {
   'err.CLOCK_OUT_TOO_LATE': 'ഇപ്പോൾ പഞ്ച് ഔട്ട് ചെയ്യാൻ വളരെ വൈകി. "തിരുത്തൽ" എന്നതിൽ പോയി നിങ്ങൾ ഇറങ്ങിയ സമയം നൽകുക.',
   'err.ONBOARDING_INCOMPLETE': 'നിങ്ങളുടെ അക്കൗണ്ട് സജ്ജീകരണം പൂർത്തിയായിട്ടില്ല. ആദ്യം എല്ലാ ഘട്ടങ്ങളും പൂർത്തിയാക്കുക.',
   'err.ONBOARDING_WAITING_HR': 'HR ഇതുവരെ നിങ്ങളുടെ അക്കൗണ്ട് അംഗീകരിച്ചിട്ടില്ല. അംഗീകരിക്കുമ്പോൾ നിങ്ങൾക്ക് സന്ദേശം ലഭിക്കും.',
+  'err.ONBOARDING_PAN_PAUSED': 'Clock-in is paused until you add your PAN and Aadhaar. Open Profile and add them, or contact HR.',
   'err.FACE_NOT_DETECTED': 'നിങ്ങളുടെ മുഖം കാണാനായില്ല. നല്ല വെളിച്ചത്തിൽ ക്യാമറയിലേക്ക് നോക്കി വീണ്ടും ശ്രമിക്കുക.',
   'err.FACE_NOT_FRONTAL': 'നിങ്ങളുടെ മുഖം ഒരു വശത്തേക്ക് തിരിഞ്ഞിരുന്നു. ക്യാമറയിലേക്ക് നേരെ നോക്കി വീണ്ടും ശ്രമിക്കുക.',
   'err.FACE_NOT_RECOGNISED': 'നിങ്ങളുടെ മുഖം ഒത്തുവന്നില്ല. ക്യാമറയിലേക്ക് നേരെ നോക്കി വീണ്ടും ശ്രമിക്കുക.',
