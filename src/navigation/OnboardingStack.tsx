@@ -8,6 +8,7 @@ import { AadhaarOtpRequestScreen } from '../screens/kyc/AadhaarOtpRequestScreen'
 import { AadhaarOtpVerifyScreen } from '../screens/kyc/AadhaarOtpVerifyScreen';
 import { BankVerifyScreen } from '../screens/kyc/BankVerifyScreen';
 import { FaceRegisterScreen } from '../screens/face/FaceRegisterScreen';
+import { JoiningTermsScreen } from '../screens/onboarding/JoiningTermsScreen';
 
 const Stack = createNativeStackNavigator<OnboardingStackParamList>();
 
@@ -27,6 +28,7 @@ export function OnboardingStack() {
       <Stack.Screen name="AadhaarOtpVerify" component={AadhaarOtpVerifyScreen} />
       <Stack.Screen name="BankVerify" component={BankVerifyScreen} />
       <Stack.Screen name="FaceRegister" component={FaceRegisterScreen} />
+      <Stack.Screen name="JoiningTerms" component={JoiningTermsScreen} />
     </Stack.Navigator>
   );
 }

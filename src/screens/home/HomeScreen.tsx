@@ -26,6 +26,7 @@ import { Skeleton, SkeletonRows } from '../../components/Skeleton';
 import { TeamLeaveCard } from './TeamLeaveCard';
 import { AttendanceAttention } from './AttendanceAttention';
 import { PanGraceBanner } from './PanGraceBanner';
+import { JoiningTermsBanner } from './JoiningTermsBanner';
 import { useOnNewDay } from '../../hooks/useOnNewDay';
 import { useT } from '../../i18n';
 
@@ -73,6 +74,7 @@ export function HomeScreen() {
         // ClockPanel's missed punch-out read, and the days-to-sort-out list.
         queryClient.invalidateQueries({ queryKey: ['attendance-day'] }),
         queryClient.invalidateQueries({ queryKey: ['attendance-attention'] }),
+        queryClient.invalidateQueries({ queryKey: ['joining-terms'] }),
         queryClient.invalidateQueries({ queryKey: ['regularisation-mine'] }),
       ]),
     [queryClient]
@@ -246,6 +248,8 @@ export function HomeScreen() {
         <AttendanceAttention />
 
         <PanGraceBanner />
+
+        <JoiningTermsBanner />
 
         {/* THE PUNCH ITSELF, NOT A ROUTE TO IT.
             This used to be a row that navigated to the Attendance tab and

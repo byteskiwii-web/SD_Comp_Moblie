@@ -307,7 +307,11 @@ function translatedError(code: string | undefined, details: unknown): string | u
   // (The grace covers PAN, Aadhaar and the link; bank, face and the profile are never waived.)
   const panPaused = Array.isArray(missing) && (missing.includes('pan') || missing.includes('aadhaar'))
     && !missing.includes('profile') && !missing.includes('bank') && !missing.includes('face');
+  // The joining terms are unsigned and nothing else of the person's own is outstanding.
+  const termsOnly = Array.isArray(missing) && missing.includes('terms')
+    && !missing.some((m) => m === 'profile' || m === 'bank' || m === 'face' || m === 'pan' || m === 'aadhaar');
   const key = 'err.' + (code === 'ONBOARDING_INCOMPLETE' && onlyApproval ? 'ONBOARDING_WAITING_HR'
+    : code === 'ONBOARDING_INCOMPLETE' && termsOnly ? 'ONBOARDING_TERMS_UNSIGNED'
     : code === 'ONBOARDING_INCOMPLETE' && panPaused ? 'ONBOARDING_PAN_PAUSED'
       : ERROR_ALIASES[code] ?? code);
   if (!hasTranslation(key)) return undefined;

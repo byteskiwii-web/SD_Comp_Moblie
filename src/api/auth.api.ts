@@ -294,8 +294,13 @@ export async function confirmDeletion(confirmation: string, reason?: string) {
   return res.data.data;
 }
 
-/** The seven steps that stand between a new field employee and their first clock-in. */
-export type OnboardingStep = 'profile' | 'pan' | 'aadhaar' | 'link' | 'bank' | 'face' | 'approval';
+/**
+ * The steps that stand between a new field employee and their first clock-in.
+ * `terms` is the signed joining terms: required only of a new sign-up while a
+ * joining-terms policy is published, so it is absent from `required` for
+ * everybody else (and on a server older than the step).
+ */
+export type OnboardingStep = 'profile' | 'pan' | 'aadhaar' | 'link' | 'bank' | 'face' | 'terms' | 'approval';
 
 export type OnboardingStatus = {
   /** false for office roles, who never clock in and are never onboarding */
@@ -324,6 +329,12 @@ export type OnboardingStatus = {
    * contains 'pan'. `daysLeft` is negative once overdue.
    */
   panGrace?: PanGrace | null;
+  /**
+   * Where this person stands on the joining terms. Absent on a server older
+   * than the step, which every reader treats as `none`. Only `required` ever
+   * blocks anything -- `reminder` and `none` never do.
+   */
+  terms?: { state: 'none' | 'required' | 'reminder' | 'signed' };
 };
 
 export type PanGrace = {

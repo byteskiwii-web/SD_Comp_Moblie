@@ -18,6 +18,7 @@ export type OnboardingStackParamList = {
   AadhaarOtpVerify: { referenceId: string };
   BankVerify: undefined;
   FaceRegister: undefined;
+  JoiningTerms: undefined;
 };
 
 /** @deprecated the KYC gate is now part of OnboardingStack; kept for the verification screens' typings. */
@@ -81,6 +82,9 @@ export type ProfileStackParamList = {
   AadhaarOtpRequest: undefined;
   AadhaarOtpVerify: { referenceId: string };
   FaceRegister: undefined;
+  // Also hosted by OnboardingStack (required of a new sign-up) -- here it is
+  // reached from the Home reminder and stays readable once signed.
+  JoiningTerms: undefined;
   // Profile only -- raised against an ALREADY-registered face, unlike
   // FaceRegister above (first enrolment / HR-reset re-enrolment). See
   // KycCard.tsx and FaceChangeRequestScreen.tsx.

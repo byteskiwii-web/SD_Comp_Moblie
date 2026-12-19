@@ -54,7 +54,13 @@ export function useOnboardingGate() {
       force((n) => n + 1);
     }
   } else if (query.data) {
-    const required = query.data.applies && !query.data.complete;
+    // The joining terms hold back a new sign-up (`required`) and nobody else.
+    // The server already leaves `terms` out of `missing` for a reminder or
+    // `none`; this keeps a stray `terms` from ever being the only thing that
+    // shuts somebody out of the app they are already working in.
+    const missing = query.data.missing ?? [];
+    const termsOnly = missing.length > 0 && missing.every((m) => m === 'terms') && query.data.terms?.state !== 'required';
+    const required = query.data.applies && !query.data.complete && !termsOnly;
     if (!settled.current || settled.current.required !== required || settled.current.status !== query.data || settled.current.failed) {
       settled.current = { required, status: query.data, failed: false };
       force((n) => n + 1);

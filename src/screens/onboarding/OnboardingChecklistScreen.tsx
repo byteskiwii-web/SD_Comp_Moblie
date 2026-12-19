@@ -17,19 +17,21 @@ import { getKycStatus } from '../../api/verification.api';
 import { useT, type TKey } from '../../i18n';
 import { formatDateLong } from '../../utils/datetime';
 import { isPanWaived, panGraceOf } from '../../utils/panGrace';
+import { useJoiningTerms } from '../../hooks/useJoiningTerms';
 
 /**
  * The one screen a new employee sees until they can clock in.
  *
  * In the order they are done: profile, PAN + Aadhaar verification (one row --
- * see toDisplayRows below), bank, a face photo, HR approval. Each open row is
+ * see toDisplayRows below), bank, a face photo, the signed joining terms (only
+ * for a new sign-up while one is published), HR approval. Each open row is
  * a button to the screen that completes it; the last one is HR's and says so.
  * The line at the top says plainly why the rest of the app is not here yet.
  *
  * Replaces the profile-completion gate and the KYC gate, which showed one
  * step at a time with no sense of how many were left.
  */
-const ORDER: OnboardingStep[] = ['profile', 'pan', 'aadhaar', 'link', 'bank', 'face', 'approval'];
+const ORDER: OnboardingStep[] = ['profile', 'pan', 'aadhaar', 'link', 'bank', 'face', 'terms', 'approval'];
 
 /**
  * Where each open row goes. Both providers verify PAN and Aadhaar together
@@ -44,6 +46,7 @@ function routesFor(combinedPanAadhaar: boolean): Partial<Record<OnboardingStep, 
     link: 'PanVerify',
     bank: 'BankVerify',
     face: 'FaceRegister',
+    terms: 'JoiningTerms',
   };
 }
 
@@ -99,14 +102,23 @@ export function OnboardingChecklistScreen() {
      only verifies Aadhaar together with PAN. Bank and face still do. */
   const grace = panGraceOf(status);
   const panWaived = isPanWaived(grace);
-  const stepDone = (s: OnboardingStep): boolean => Boolean(steps?.[s]) || (panWaived && (s === 'pan' || s === 'aadhaar' || s === 'link'));
+  const termsState = status?.terms?.state ?? 'none';
+  const stepDone = (s: OnboardingStep): boolean =>
+    Boolean(steps?.[s]) || (panWaived && (s === 'pan' || s === 'aadhaar' || s === 'link')) || (s === 'terms' && termsState === 'signed');
+  /* `terms` is the one row that only some people have. A server older than the
+     step never sends it, and a reminder or `none` is never a step at all, so it
+     shows only when the server lists it, holds this person to it, or they have
+     just signed it (the row then ticks instead of vanishing mid-checklist). */
+  const showTerms = Boolean(status?.required?.includes('terms')) || termsState === 'required' || termsState === 'signed';
   /* Only what the server is holding them to, in checklist order. A server with
      verification switched off enforces profile and HR approval alone, and the
      four KYC rows would otherwise sit here forever with no way to tick them. */
   const rows = React.useMemo(
-    () => (status?.required ? ORDER.filter((s) => status.required!.includes(s)) : ORDER),
-    [status?.required]
+    () => (status?.required ? ORDER.filter((s) => status.required!.includes(s) || (s === 'terms' && showTerms)) : ORDER.filter((s) => s !== 'terms' || showTerms)),
+    [status?.required, showTerms]
   );
+  /* The date they signed, for the row's second line. */
+  const terms = useJoiningTerms(termsState === 'signed');
   const displayRows = React.useMemo(() => toDisplayRows(rows, combinedPanAadhaar), [rows, combinedPanAadhaar]);
   /** The merged row is done only once every underlying step it stands in for is done. */
   const isDisplayDone = (step: DisplayStep): boolean =>
@@ -223,7 +235,9 @@ export function OnboardingChecklistScreen() {
                     <Text style={[styles.rowTitle, ok && styles.rowTitleDone]}>{t(`checklist.step.${step}` as TKey)}</Text>
                     <Text style={styles.rowSub}>
                       {ok
-                        ? t('checklist.done')
+                        ? step === 'terms' && terms.data?.signed
+                          ? t('checklist.termsSigned', { date: formatDateLong(terms.data.signed.signedAt) })
+                          : t('checklist.done')
                         : waiting
                           ? rejected
                             ? t('checklist.rejected', { reason: status?.approvalRejectionReason ?? '' })
